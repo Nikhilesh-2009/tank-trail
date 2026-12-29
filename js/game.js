@@ -79,17 +79,12 @@ export class Game {
     }
     this.restartHeld = rDown;
 
-    // Edge-triggered next level on Enter or KeyN after victory
+    // Edge-triggered next level (or replay from Level 1 after campaign victory)
     const nDown = this.input.isDown
       ? this.input.isDown('KeyN') || this.input.isDown('Enter')
       : false;
-    if (
-      nDown &&
-      !this.nextHeld &&
-      this.mission.state === MISSION_STATES.VICTORY &&
-      this.levelIndex < LEVELS.length - 1
-    ) {
-      this.loadLevel(this.levelIndex + 1);
+    if (nDown && !this.nextHeld && this.mission.state === MISSION_STATES.VICTORY) {
+      this.loadLevel(this.levelIndex < LEVELS.length - 1 ? this.levelIndex + 1 : 0);
       this.nextHeld = nDown;
       return;
     }
@@ -97,6 +92,16 @@ export class Game {
 
     if (this.mission.state !== MISSION_STATES.PLAYING) {
       this.hazards.update(dt, this.tank, this.mission);
+      if (
+        this.mission.state === MISSION_STATES.VICTORY &&
+        this.levelIndex === LEVELS.length - 1 &&
+        this.hazards.explosions.length < 3
+      ) {
+        this.hazards.spawnExplosion(
+          160 + Math.random() * (CONFIG.width - 320),
+          120 + Math.random() * (CONFIG.height - 240)
+        );
+      }
       return;
     }
 
@@ -179,21 +184,17 @@ export class Game {
 
     this.mission.renderHud(this.ctx);
 
-    // Next-level prompt when completing Training Ground
-    if (
-      this.mission.state === MISSION_STATES.VICTORY &&
-      this.levelIndex < LEVELS.length - 1
-    ) {
+    // Next-level / campaign-complete prompt on Victory
+    if (this.mission.state === MISSION_STATES.VICTORY) {
       this.ctx.save();
       this.ctx.textAlign = 'center';
       this.ctx.fillStyle = '#fde68a';
       this.ctx.font = '600 14px "Segoe UI", system-ui, sans-serif';
-      const nextLevel = LEVELS[this.levelIndex + 1];
-      this.ctx.fillText(
-        `Press Enter or N for ${nextLevel.name}`,
-        CONFIG.width / 2,
-        400
-      );
+      const label =
+        this.levelIndex < LEVELS.length - 1
+          ? `Press Enter or N for ${LEVELS[this.levelIndex + 1].name}`
+          : 'CAMPAIGN COMPLETE! Press Enter or N to Replay from Level 1';
+      this.ctx.fillText(label, CONFIG.width / 2, 400);
       this.ctx.restore();
     }
   }
