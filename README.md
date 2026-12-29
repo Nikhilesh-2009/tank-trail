@@ -20,3 +20,12 @@ Then open http://127.0.0.1:8091 in your browser.
 - **Space**: Fire cannon
 - **R**: Restart current level
 - **Enter / N**: Advance to next level after victory
+
+## Campaign Levels
+
+1. **Training Ground** — Hazard-free tutorial level with 2 checkpoints
+2. **Desert Outpost** — Full desert battlefield with 10 obstacles and 10 hazards
+3. **Rocky Outpost** — First shooting enemy tank (Scout) and moving hazards
+4. **Desert Combat Zone** — Two shooting enemies, LOS cover, and 4 objectives
+5. **Industrial Base** — Three aggressive enemies and dense flanking cover
+6. **Fortified Stronghold** — Final 4-enemy challenge with campaign victory sequence
