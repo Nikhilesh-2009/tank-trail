@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tank Trail</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <div class="canvas-frame">
+      <canvas
+        id="gameCanvas"
+        width="900"
+        height="600"
+        aria-label="Tank Trail game canvas"
+      ></canvas>
+    </div>
+    <footer class="hud-bar">
+      <span id="statusText">Use Arrow Keys or WASD to move</span>
+      <span id="fpsText">FPS: --</span>
+    </footer>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

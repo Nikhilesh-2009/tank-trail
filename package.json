@@ -1,0 +1,9 @@
+{
+  "name": "tank-trail",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Modular HTML5 Canvas Tank Trail game project",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
