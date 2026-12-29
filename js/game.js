@@ -1,25 +1,66 @@
 import { CONFIG } from './config.js';
+import { LEVELS } from './levels.js';
 import { Battlefield } from './battlefield.js';
 import { HazardManager } from './hazards.js';
 import { Mission, MISSION_STATES } from './mission.js';
 import { Tank } from './entities/tank.js';
 
 export class Game {
-  constructor(ctx, input, assets = null) {
+  constructor(ctx, input, assets = null, initialLevelIndex = 0) {
     this.ctx = ctx;
     this.input = input;
     this.assets = assets;
-    this.battlefield = new Battlefield(CONFIG.width, CONFIG.height);
-    this.hazards = new HazardManager();
-    this.mission = new Mission();
-    this.tank = new Tank(CONFIG.width / 2, CONFIG.height / 2);
     this.restartHeld = false;
+    this.nextHeld = false;
+    this.hasMoved = false;
+    this.loadLevel(initialLevelIndex);
+  }
+
+  loadLevel(index) {
+    const safeIndex = ((index % LEVELS.length) + LEVELS.length) % LEVELS.length;
+    this.levelIndex = safeIndex;
+    this.level = LEVELS[safeIndex];
+    this.hasMoved = false;
+
+    this.battlefield = new Battlefield(
+      CONFIG.width,
+      CONFIG.height,
+      this.level.obstacles
+    );
+    this.hazards = new HazardManager(this.level.hazards);
+    this.mission = new Mission({
+      timeLimit: this.level.timeLimit,
+      objectiveDefs: this.level.objectiveDefs,
+      finishZone: this.level.finishZone,
+    });
+    const sp = this.level.spawn;
+    this.tank = new Tank(sp.x, sp.y);
+    this.tank.angle = sp.angle || 0;
+    this.tank.turretAngle = sp.angle || 0;
   }
 
   restart() {
+    this.hasMoved = false;
     this.mission.reset();
     this.hazards.reset();
-    this.tank.reset(CONFIG.width / 2, CONFIG.height / 2, 0);
+    const sp = this.level.spawn;
+    this.tank.reset(sp.x, sp.y, sp.angle || 0);
+  }
+
+  getTutorialHint() {
+    if (!this.level.tutorial || this.mission.state !== MISSION_STATES.PLAYING) {
+      return '';
+    }
+    if (!this.hasMoved) {
+      return 'Tutorial: Hold W / ↑ to drive forward toward Checkpoint A';
+    }
+    if (this.mission.completedCount === 0) {
+      return 'Steer with A/D or ←/→ around cover to reach Checkpoint A';
+    }
+    if (!this.mission.allObjectivesComplete) {
+      return 'Great! Follow the route to Checkpoint B (Q/E or Mouse aims turret)';
+    }
+    return 'All checkpoints done! Drive into the green FINISH zone';
   }
 
   update(dt) {
@@ -30,13 +71,31 @@ export class Game {
     }
     this.restartHeld = rDown;
 
+    // Edge-triggered next level on Enter or KeyN after victory
+    const nDown = this.input.isDown
+      ? this.input.isDown('KeyN') || this.input.isDown('Enter')
+      : false;
+    if (
+      nDown &&
+      !this.nextHeld &&
+      this.mission.state === MISSION_STATES.VICTORY &&
+      this.levelIndex < LEVELS.length - 1
+    ) {
+      this.loadLevel(this.levelIndex + 1);
+      this.nextHeld = nDown;
+      return;
+    }
+    this.nextHeld = nDown;
+
     if (this.mission.state !== MISSION_STATES.PLAYING) {
-      // Keep explosions animating during the defeat overlay
       this.hazards.update(dt, this.tank, this.mission);
       return;
     }
 
     this.tank.update(dt, this.input, this.battlefield);
+    if (Math.abs(this.tank.speed) > 5) {
+      this.hasMoved = true;
+    }
     this.hazards.update(dt, this.tank, this.mission);
     this.mission.update(dt, this.tank);
   }
@@ -51,13 +110,47 @@ export class Game {
 
     this.ctx.fillStyle = '#241d12';
     this.ctx.font = '700 16px "Segoe UI", system-ui, sans-serif';
-    this.ctx.fillText('TANK TRAIL', 24, 34);
+    this.ctx.fillText(this.level.name.toUpperCase(), 24, 34);
 
     this.ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
     this.ctx.fillStyle = 'rgba(36, 29, 18, 0.85)';
     const spd = Math.round(Math.abs(this.tank.speed));
     this.ctx.fillText(`Speed: ${spd} px/s`, 24, CONFIG.height - 22);
 
+    // Beginner-friendly tutorial banner for Level 1
+    const hint = this.getTutorialHint();
+    if (hint) {
+      this.ctx.save();
+      this.ctx.fillStyle = 'rgba(22, 28, 36, 0.84)';
+      this.ctx.fillRect(CONFIG.width / 2 - 235, CONFIG.height - 52, 470, 28);
+      this.ctx.strokeStyle = 'rgba(78, 205, 196, 0.55)';
+      this.ctx.lineWidth = 1;
+      this.ctx.strokeRect(CONFIG.width / 2 - 235, CONFIG.height - 52, 470, 28);
+      this.ctx.fillStyle = '#e6edf3';
+      this.ctx.font = '500 12px "Segoe UI", system-ui, sans-serif';
+      this.ctx.textAlign = 'center';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText(hint, CONFIG.width / 2, CONFIG.height - 38);
+      this.ctx.restore();
+    }
+
     this.mission.renderHud(this.ctx);
+
+    // Next-level prompt when completing Training Ground
+    if (
+      this.mission.state === MISSION_STATES.VICTORY &&
+      this.levelIndex < LEVELS.length - 1
+    ) {
+      this.ctx.save();
+      this.ctx.textAlign = 'center';
+      this.ctx.fillStyle = '#fde68a';
+      this.ctx.font = '600 14px "Segoe UI", system-ui, sans-serif';
+      this.ctx.fillText(
+        'Press Enter or N for Level 2: Desert Outpost',
+        CONFIG.width / 2,
+        400
+      );
+      this.ctx.restore();
+    }
   }
 }

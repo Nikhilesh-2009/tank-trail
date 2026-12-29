@@ -18,19 +18,23 @@ export class Mission {
     this.timeBonusPerSec = options.timeBonusPerSec ?? 10;
 
     // Three tactical checkpoints placed on open, obstacle-free desert ground
-    this.objectiveDefs = [
-      { id: 'alpha', label: 'A', x: 280, y: 120, radius: 22 },
-      { id: 'bravo', label: 'B', x: 610, y: 120, radius: 22 },
-      { id: 'charlie', label: 'C', x: 280, y: 480, radius: 22 },
-    ];
+    this.objectiveDefs = options.objectiveDefs
+      ? options.objectiveDefs.map((d) => ({ ...d }))
+      : [
+          { id: 'alpha', label: 'A', x: 280, y: 120, radius: 22 },
+          { id: 'bravo', label: 'B', x: 610, y: 120, radius: 22 },
+          { id: 'charlie', label: 'C', x: 280, y: 480, radius: 22 },
+        ];
 
     // Extraction / finish zone at the east end of the main convoy road
-    this.finishZone = {
-      x: 792,
-      y: 300,
-      w: 72,
-      h: 72,
-    };
+    this.finishZone = options.finishZone
+      ? { ...options.finishZone }
+      : {
+          x: 792,
+          y: 300,
+          w: 72,
+          h: 72,
+        };
 
     this.reset();
   }

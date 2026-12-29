@@ -9,10 +9,12 @@ import { CONFIG } from './config.js';
  * dangerous hazards trigger an explosion and mission failure.
  */
 export class HazardManager {
-  constructor() {
+  constructor(customHazardDefs = null) {
     this.time = 0;
     this.explosions = [];
-    this.hazardDefs = [
+    this.hazardDefs = customHazardDefs !== null
+      ? customHazardDefs.map((d) => ({ ...d }))
+      : [
       // Land mines (small circular triggers along side flanks)
       { id: 'mine-nw', type: 'mine', x: 345, y: 120, radius: 13 },
       { id: 'mine-se', type: 'mine', x: 520, y: 478, radius: 13 },

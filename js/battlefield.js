@@ -6,7 +6,7 @@ import { CONFIG } from './config.js';
  * smooth circle-vs-AABB collision resolution.
  */
 export class Battlefield {
-  constructor(width = CONFIG.width, height = CONFIG.height) {
+  constructor(width = CONFIG.width, height = CONFIG.height, customObstacles = null) {
     this.width = width;
     this.height = height;
     this.wallThickness = 14;
@@ -14,7 +14,9 @@ export class Battlefield {
 
     // Varied static obstacles laid out with wide navigation lanes (>= 100px clearance).
     // Center spawn (450, 300) is completely open.
-    this.obstacles = [
+    this.obstacles = customObstacles
+      ? customObstacles.map((o) => ({ ...o }))
+      : [
       // Concrete bunkers (corner cover)
       { id: 'bunker-nw', type: 'bunker', x: 110, y: 90, w: 92, h: 64 },
       { id: 'bunker-se', type: 'bunker', x: 698, y: 446, w: 92, h: 64 },
