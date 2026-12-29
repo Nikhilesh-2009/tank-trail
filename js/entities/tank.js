@@ -51,6 +51,7 @@ export class Tank {
     this.rightTrail = [];
     this.maxTrailLength = 65;
     this.trailTimer = 0;
+    this.muzzleFlashTimer = 0;
   }
 
   reset(x = CONFIG.width / 2, y = CONFIG.height / 2, angle = 0) {
@@ -63,10 +64,18 @@ export class Tank {
     this.leftTrail = [];
     this.rightTrail = [];
     this.trailTimer = 0;
+    this.muzzleFlashTimer = 0;
+  }
+
+  triggerMuzzleFlash() {
+    this.muzzleFlashTimer = 0.08;
   }
 
   update(dt, input, battlefield = null) {
     if (dt <= 0) return;
+    if (this.muzzleFlashTimer > 0) {
+      this.muzzleFlashTimer = Math.max(0, this.muzzleFlashTimer - dt);
+    }
 
     const throttle = input.getThrottle();
     const turn = input.getTurn();
@@ -271,6 +280,18 @@ export class Tank {
     ctx.fillStyle = '#e6edf3';
     ctx.fillRect(28, -4.5, 6, 9);
     ctx.strokeRect(28, -4.5, 6, 9);
+
+    // Muzzle flash burst when firing
+    if (this.muzzleFlashTimer > 0) {
+      ctx.beginPath();
+      ctx.arc(38, 0, 8 + this.muzzleFlashTimer * 60, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(37, 0, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
 
     // Turret body
     ctx.beginPath();

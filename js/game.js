@@ -116,6 +116,7 @@ export class Game {
     this.playerFireTimer = Math.max(0, this.playerFireTimer - dt);
     if (this.input.isDown && this.input.isDown('Space') && this.playerFireTimer <= 0) {
       this.playerFireTimer = 0.38;
+      this.tank.triggerMuzzleFlash();
       const a = this.tank.turretAngle;
       this.projectiles.push(
         new Projectile(
@@ -149,6 +150,7 @@ export class Game {
       p.update(dt);
       if (this.battlefield.hitsSolidWall(p.x, p.y, p.radius)) {
         p.alive = false;
+        this.hazards.spawnExplosion(p.x, p.y);
         this.projectiles.splice(i, 1);
         continue;
       }
