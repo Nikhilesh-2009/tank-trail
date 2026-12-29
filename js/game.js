@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { Battlefield } from './battlefield.js';
+import { Mission, MISSION_STATES } from './mission.js';
 import { Tank } from './entities/tank.js';
 
 export class Game {
@@ -8,15 +9,35 @@ export class Game {
     this.input = input;
     this.assets = assets;
     this.battlefield = new Battlefield(CONFIG.width, CONFIG.height);
+    this.mission = new Mission();
     this.tank = new Tank(CONFIG.width / 2, CONFIG.height / 2);
+    this.restartHeld = false;
+  }
+
+  restart() {
+    this.mission.reset();
+    this.tank.reset(CONFIG.width / 2, CONFIG.height / 2, 0);
   }
 
   update(dt) {
+    // Edge-triggered restart on KeyR
+    const rDown = this.input.isDown ? this.input.isDown('KeyR') : false;
+    if (rDown && !this.restartHeld) {
+      this.restart();
+    }
+    this.restartHeld = rDown;
+
+    if (this.mission.state !== MISSION_STATES.PLAYING) {
+      return;
+    }
+
     this.tank.update(dt, this.input, this.battlefield);
+    this.mission.update(dt, this.tank);
   }
 
   render() {
     this.battlefield.renderTerrain(this.ctx);
+    this.mission.renderWorldMarkers(this.ctx);
     this.tank.render(this.ctx);
     this.battlefield.renderObstacles(this.ctx);
 
@@ -28,5 +49,7 @@ export class Game {
     this.ctx.fillStyle = 'rgba(36, 29, 18, 0.85)';
     const spd = Math.round(Math.abs(this.tank.speed));
     this.ctx.fillText(`Speed: ${spd} px/s`, 24, CONFIG.height - 22);
+
+    this.mission.renderHud(this.ctx);
   }
 }

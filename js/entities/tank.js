@@ -53,6 +53,18 @@ export class Tank {
     this.trailTimer = 0;
   }
 
+  reset(x = CONFIG.width / 2, y = CONFIG.height / 2, angle = 0) {
+    this.x = x;
+    this.y = y;
+    this.angle = angle;
+    this.turretAngle = angle;
+    this.speed = 0;
+    this.trackOffset = 0;
+    this.leftTrail = [];
+    this.rightTrail = [];
+    this.trailTimer = 0;
+  }
+
   update(dt, input, battlefield = null) {
     if (dt <= 0) return;
 
