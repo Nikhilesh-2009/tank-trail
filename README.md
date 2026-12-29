@@ -37,3 +37,9 @@ Then open http://127.0.0.1:8091 in your browser.
 - **Red (Pursuit)**: Actively chases and fires when in range with clear LOS
 
 Enemies never detect or shoot through solid walls.
+
+## Enemy Difficulty Tiers
+
+- **Scout**: 2 HP, faster patrol, 2.3s fire cooldown
+- **Trooper**: 3 HP, balanced speed, 1.9s fire cooldown
+- **Heavy**: 4 HP, armored, 1.7s fire cooldown, longer range
