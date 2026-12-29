@@ -355,4 +355,46 @@ export class Battlefield {
 
     return { x: rx, y: ry, collided };
   }
+
+  /**
+   * Returns true if the point is inside any solid static obstacle or outside walls.
+   */
+  hitsSolidWall(x, y, radius = 0) {
+    const w = this.wallThickness;
+    if (x - radius < w || x + radius > this.width - w || y - radius < w || y + radius > this.height - w) {
+      return true;
+    }
+    for (const o of this.obstacles) {
+      if (
+        x + radius >= o.x &&
+        x - radius <= o.x + o.w &&
+        y + radius >= o.y &&
+        y - radius <= o.y + o.h
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Segment-vs-AABB line-of-sight check so enemies cannot shoot through solid walls.
+   */
+  hasLineOfSight(x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) return true;
+
+    const steps = Math.ceil(dist / 8);
+    for (let i = 1; i < steps; i += 1) {
+      const t = i / steps;
+      const sx = x1 + dx * t;
+      const sy = y1 + dy * t;
+      if (this.hitsSolidWall(sx, sy, 0)) {
+        return false;
+      }
+    }
+    return true;
+  }
 }

@@ -5,6 +5,7 @@ import { HazardManager } from './hazards.js';
 import { Mission, MISSION_STATES } from './mission.js';
 import { Tank } from './entities/tank.js';
 import { EnemyTank } from './entities/enemyTank.js';
+import { Projectile } from './entities/projectile.js';
 
 export class Game {
   constructor(ctx, input, assets = null, initialLevelIndex = 0) {
@@ -30,6 +31,7 @@ export class Game {
     );
     this.hazards = new HazardManager(this.level.hazards);
     this.enemies = (this.level.enemies || []).map((def) => new EnemyTank(def));
+    this.projectiles = [];
     this.mission = new Mission({
       timeLimit: this.level.timeLimit,
       objectiveDefs: this.level.objectiveDefs,
@@ -43,6 +45,7 @@ export class Game {
 
   restart() {
     this.hasMoved = false;
+    this.projectiles = [];
     this.mission.reset();
     this.hazards.reset();
     for (const enemy of this.enemies) {
@@ -102,7 +105,9 @@ export class Game {
       this.hasMoved = true;
     }
     for (const enemy of this.enemies) {
-      enemy.update(dt, this.tank);
+      enemy.update(dt, this.tank, this.battlefield, (x, y, vx, vy) => {
+        this.projectiles.push(new Projectile(x, y, vx, vy));
+      });
       if (enemy.collidesWith(this.tank)) {
         this.hazards.spawnExplosion(this.tank.x, this.tank.y);
         this.hazards.spawnExplosion(enemy.x, enemy.y);
@@ -110,6 +115,24 @@ export class Game {
         return;
       }
     }
+
+    // Update enemy projectiles (destroyed on solid walls or player hit)
+    for (let i = this.projectiles.length - 1; i >= 0; i -= 1) {
+      const p = this.projectiles[i];
+      p.update(dt);
+      if (this.battlefield.hitsSolidWall(p.x, p.y, p.radius)) {
+        p.alive = false;
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+      if (p.collidesWithCircle(this.tank.x, this.tank.y, this.tank.boundRadius * 0.78)) {
+        this.hazards.spawnExplosion(this.tank.x, this.tank.y);
+        this.projectiles.splice(i, 1);
+        this.mission.triggerDefeat('Hit by enemy shell!');
+        return;
+      }
+    }
+
     this.hazards.update(dt, this.tank, this.mission);
     this.mission.update(dt, this.tank);
   }
@@ -120,6 +143,9 @@ export class Game {
     this.hazards.render(this.ctx);
     for (const enemy of this.enemies) {
       enemy.render(this.ctx);
+    }
+    for (const p of this.projectiles) {
+      p.render(this.ctx);
     }
     this.tank.render(this.ctx);
     this.battlefield.renderObstacles(this.ctx);

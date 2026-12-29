@@ -8,6 +8,10 @@ export class EnemyTank {
     this.waypoints = def.waypoints.map((p) => ({ x: p.x, y: p.y }));
     this.speed = def.speed ?? 68;
     this.boundRadius = def.boundRadius ?? 22;
+    this.canShoot = Boolean(def.canShoot);
+    this.fireCooldown = def.fireCooldown ?? 2.2;
+    this.fireRange = def.fireRange ?? 340;
+    this.projectileSpeed = def.projectileSpeed ?? 220;
     this.reset();
   }
 
@@ -19,9 +23,10 @@ export class EnemyTank {
     this.angle = 0;
     this.turretAngle = Math.PI;
     this.trackOffset = 0;
+    this.fireTimer = this.fireCooldown * 0.6;
   }
 
-  update(dt, playerTank = null) {
+  update(dt, playerTank = null, battlefield = null, onShoot = null) {
     if (this.waypoints.length < 2 || dt <= 0) return;
 
     const target = this.waypoints[this.waypointIndex];
@@ -44,6 +49,27 @@ export class EnemyTank {
 
     if (playerTank) {
       this.turretAngle = Math.atan2(playerTank.y - this.y, playerTank.x - this.x);
+
+      if (this.canShoot && onShoot) {
+        this.fireTimer = Math.max(0, this.fireTimer - dt);
+        const distToPlayer = Math.hypot(playerTank.x - this.x, playerTank.y - this.y);
+        const clearShot = battlefield
+          ? battlefield.hasLineOfSight(this.x, this.y, playerTank.x, playerTank.y)
+          : true;
+
+        if (this.fireTimer <= 0 && distToPlayer <= this.fireRange && clearShot) {
+          this.fireTimer = this.fireCooldown;
+          const muzzleDist = 28;
+          const mx = this.x + Math.cos(this.turretAngle) * muzzleDist;
+          const my = this.y + Math.sin(this.turretAngle) * muzzleDist;
+          onShoot(
+            mx,
+            my,
+            Math.cos(this.turretAngle) * this.projectileSpeed,
+            Math.sin(this.turretAngle) * this.projectileSpeed
+          );
+        }
+      }
     } else {
       this.turretAngle = this.angle;
     }
