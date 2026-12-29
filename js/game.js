@@ -4,6 +4,7 @@ import { Battlefield } from './battlefield.js';
 import { HazardManager } from './hazards.js';
 import { Mission, MISSION_STATES } from './mission.js';
 import { Tank } from './entities/tank.js';
+import { EnemyTank } from './entities/enemyTank.js';
 
 export class Game {
   constructor(ctx, input, assets = null, initialLevelIndex = 0) {
@@ -28,6 +29,7 @@ export class Game {
       this.level.obstacles
     );
     this.hazards = new HazardManager(this.level.hazards);
+    this.enemies = (this.level.enemies || []).map((def) => new EnemyTank(def));
     this.mission = new Mission({
       timeLimit: this.level.timeLimit,
       objectiveDefs: this.level.objectiveDefs,
@@ -43,6 +45,9 @@ export class Game {
     this.hasMoved = false;
     this.mission.reset();
     this.hazards.reset();
+    for (const enemy of this.enemies) {
+      enemy.reset();
+    }
     const sp = this.level.spawn;
     this.tank.reset(sp.x, sp.y, sp.angle || 0);
   }
@@ -96,6 +101,15 @@ export class Game {
     if (Math.abs(this.tank.speed) > 5) {
       this.hasMoved = true;
     }
+    for (const enemy of this.enemies) {
+      enemy.update(dt, this.tank);
+      if (enemy.collidesWith(this.tank)) {
+        this.hazards.spawnExplosion(this.tank.x, this.tank.y);
+        this.hazards.spawnExplosion(enemy.x, enemy.y);
+        this.mission.triggerDefeat('Destroyed by enemy tank!');
+        return;
+      }
+    }
     this.hazards.update(dt, this.tank, this.mission);
     this.mission.update(dt, this.tank);
   }
@@ -104,6 +118,9 @@ export class Game {
     this.battlefield.renderTerrain(this.ctx);
     this.mission.renderWorldMarkers(this.ctx);
     this.hazards.render(this.ctx);
+    for (const enemy of this.enemies) {
+      enemy.render(this.ctx);
+    }
     this.tank.render(this.ctx);
     this.battlefield.renderObstacles(this.ctx);
     this.hazards.renderExplosions(this.ctx);
@@ -145,8 +162,9 @@ export class Game {
       this.ctx.textAlign = 'center';
       this.ctx.fillStyle = '#fde68a';
       this.ctx.font = '600 14px "Segoe UI", system-ui, sans-serif';
+      const nextLevel = LEVELS[this.levelIndex + 1];
       this.ctx.fillText(
-        'Press Enter or N for Level 2: Desert Outpost',
+        `Press Enter or N for ${nextLevel.name}`,
         CONFIG.width / 2,
         400
       );
