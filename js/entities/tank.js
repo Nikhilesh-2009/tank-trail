@@ -1,67 +1,293 @@
 import { CONFIG } from '../config.js';
 
+function normalizeAngle(angle) {
+  let a = angle;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function moveAngleToward(current, target, maxDelta) {
+  const diff = normalizeAngle(target - current);
+  if (Math.abs(diff) <= maxDelta) return target;
+  return current + Math.sign(diff) * maxDelta;
+}
+
+/**
+ * Detailed player tank with animated tracks, layered armored body,
+ * rotating turret, barrel with muzzle brake, smooth acceleration,
+ * turning, and strict boundary clamping.
+ */
 export class Tank {
-  constructor(x, y) {
+  constructor(x = CONFIG.width / 2, y = CONFIG.height / 2) {
     this.x = x;
     this.y = y;
+
+    // Hull & turret orientation (radians; 0 points right)
     this.angle = 0;
-    this.speed = 210;
-    this.size = 24;
-    this.trail = [];
-    this.maxTrailLength = 90;
+    this.turretAngle = 0;
+
+    // Physical dimensions
+    this.hullLength = 46;
+    this.hullWidth = 34;
+    this.trackWidth = 8;
+    this.boundRadius = 26;
+
+    // Motion & tuning
+    this.speed = 0;
+    this.maxSpeed = 230;
+    this.maxReverseSpeed = 120;
+    this.acceleration = 420;
+    this.deceleration = 560;
+    this.drag = 260;
+    this.turnSpeed = 2.8; // rad/s
+    this.turretTurnSpeed = 4.6; // rad/s
+
+    // Animated tread offset
+    this.trackOffset = 0;
+
+    // Lightweight tread trail
+    this.leftTrail = [];
+    this.rightTrail = [];
+    this.maxTrailLength = 65;
     this.trailTimer = 0;
   }
 
   update(dt, input) {
-    const move = input.getMoveVector();
-    if (move.x === 0 && move.y === 0) return;
+    if (dt <= 0) return;
 
-    this.x += move.x * this.speed * dt;
-    this.y += move.y * this.speed * dt;
-    this.angle = Math.atan2(move.y, move.x);
+    const throttle = input.getThrottle();
+    const turn = input.getTurn();
+    const turretTurn = input.getTurretTurn ? input.getTurretTurn() : 0;
+    const pointer = input.getPointer ? input.getPointer() : null;
 
-    const pad = this.size * 0.75;
-    this.x = Math.max(pad, Math.min(CONFIG.width - pad, this.x));
-    this.y = Math.max(pad, Math.min(CONFIG.height - pad, this.y));
+    // Smooth hull turning (allow slight steering even when stationary)
+    if (turn !== 0) {
+      const turnFactor = Math.abs(this.speed) > 15 ? (this.speed >= 0 ? 1 : -1) : 1;
+      this.angle = normalizeAngle(this.angle + turn * turnFactor * this.turnSpeed * dt);
+    }
 
-    this.trailTimer += dt;
-    if (this.trailTimer >= 0.03) {
-      this.trailTimer = 0;
-      this.trail.push({ x: this.x, y: this.y });
-      if (this.trail.length > this.maxTrailLength) {
-        this.trail.shift();
+    // Acceleration, reverse, and natural coasting drag
+    if (throttle > 0) {
+      const rate = this.speed < 0 ? this.deceleration : this.acceleration;
+      this.speed = Math.min(this.maxSpeed, this.speed + rate * dt);
+    } else if (throttle < 0) {
+      const rate = this.speed > 0 ? this.deceleration : this.acceleration;
+      this.speed = Math.max(-this.maxReverseSpeed, this.speed - rate * dt);
+    } else if (this.speed !== 0) {
+      const drop = this.drag * dt;
+      if (Math.abs(this.speed) <= drop) {
+        this.speed = 0;
+      } else {
+        this.speed -= Math.sign(this.speed) * drop;
+      }
+    }
+
+    // Move along hull heading
+    const dx = Math.cos(this.angle) * this.speed * dt;
+    const dy = Math.sin(this.angle) * this.speed * dt;
+    this.x += dx;
+    this.y += dy;
+
+    // Animate tread links
+    this.trackOffset = (this.trackOffset + this.speed * dt) % 10;
+
+    // Clamp strictly inside the playfield so the tank stays fully visible
+    const minX = this.boundRadius;
+    const maxX = CONFIG.width - this.boundRadius;
+    const minY = this.boundRadius;
+    const maxY = CONFIG.height - this.boundRadius;
+
+    let hitWall = false;
+    if (this.x < minX) {
+      this.x = minX;
+      hitWall = true;
+    } else if (this.x > maxX) {
+      this.x = maxX;
+      hitWall = true;
+    }
+    if (this.y < minY) {
+      this.y = minY;
+      hitWall = true;
+    } else if (this.y > maxY) {
+      this.y = maxY;
+      hitWall = true;
+    }
+    if (hitWall) {
+      this.speed *= 0.35;
+    }
+
+    // Turret rotation: manual Q/E > pointer aim > follow hull
+    if (turretTurn !== 0) {
+      this.turretAngle = normalizeAngle(
+        this.turretAngle + turretTurn * this.turretTurnSpeed * dt
+      );
+    } else if (pointer) {
+      const targetAngle = Math.atan2(pointer.y - this.y, pointer.x - this.x);
+      this.turretAngle = moveAngleToward(
+        this.turretAngle,
+        targetAngle,
+        this.turretTurnSpeed * dt
+      );
+    } else {
+      this.turretAngle = moveAngleToward(
+        this.turretAngle,
+        this.angle,
+        this.turretTurnSpeed * 0.65 * dt
+      );
+    }
+
+    // Record dual tread marks when moving
+    if (Math.abs(this.speed) > 10) {
+      this.trailTimer += dt;
+      if (this.trailTimer >= 0.04) {
+        this.trailTimer = 0;
+        const perpX = -Math.sin(this.angle);
+        const perpY = Math.cos(this.angle);
+        const trackHalfOffset = this.hullWidth / 2;
+
+        this.leftTrail.push({
+          x: this.x + perpX * trackHalfOffset,
+          y: this.y + perpY * trackHalfOffset,
+        });
+        this.rightTrail.push({
+          x: this.x - perpX * trackHalfOffset,
+          y: this.y - perpY * trackHalfOffset,
+        });
+
+        if (this.leftTrail.length > this.maxTrailLength) this.leftTrail.shift();
+        if (this.rightTrail.length > this.maxTrailLength) this.rightTrail.shift();
       }
     }
   }
 
-  render(ctx) {
-    // Draw lightweight trail polyline (single stroke path for low GPU overhead)
-    if (this.trail.length > 1) {
-      ctx.beginPath();
-      ctx.moveTo(this.trail[0].x, this.trail[0].y);
-      for (let i = 1; i < this.trail.length; i += 1) {
-        ctx.lineTo(this.trail[i].x, this.trail[i].y);
+  renderTrail(ctx, points) {
+    if (points.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i += 1) {
+      ctx.lineTo(points[i].x, points[i].y);
+    }
+    ctx.strokeStyle = CONFIG.colors.trail;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+
+  renderTracks(ctx) {
+    const halfL = this.hullLength / 2;
+    const halfW = this.hullWidth / 2;
+    const tw = this.trackWidth;
+    const offsetsY = [-halfW - tw * 0.3, halfW - tw * 0.7];
+
+    for (const ty of offsetsY) {
+      // Track base
+      ctx.fillStyle = '#1e252e';
+      ctx.fillRect(-halfL - 1, ty, this.hullLength + 2, tw);
+      ctx.strokeStyle = '#384658';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-halfL - 1, ty, this.hullLength + 2, tw);
+
+      // Animated tread links
+      ctx.fillStyle = '#4c5c70';
+      const startX = -halfL + ((this.trackOffset % 10) + 10) % 10 - 6;
+      for (let x = startX; x < halfL; x += 10) {
+        if (x + 3 > -halfL && x < halfL) {
+          ctx.fillRect(x, ty + 1, 3, tw - 2);
+        }
       }
-      ctx.strokeStyle = CONFIG.colors.trail;
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.stroke();
+    }
+  }
+
+  renderHull(ctx) {
+    const halfL = this.hullLength / 2;
+    const halfW = this.hullWidth / 2;
+
+    // Ground contact shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillRect(-halfL + 3, -halfW + 4, this.hullLength, this.hullWidth);
+
+    // Main armored body
+    ctx.fillStyle = '#2d938c';
+    ctx.fillRect(-halfL + 2, -halfW + 3, this.hullLength - 4, this.hullWidth - 6);
+
+    // Upper armor deck highlight
+    ctx.fillStyle = CONFIG.colors.tankBody;
+    ctx.fillRect(-halfL + 6, -halfW + 6, this.hullLength - 12, this.hullWidth - 12);
+
+    // Front glacis indicator strip
+    ctx.fillStyle = '#8ef0e8';
+    ctx.fillRect(halfL - 8, -halfW + 7, 4, this.hullWidth - 14);
+
+    // Rear engine vents
+    ctx.fillStyle = '#1d4d4a';
+    for (let vy = -8; vy <= 6; vy += 5) {
+      ctx.fillRect(-halfL + 7, vy, 8, 2.5);
     }
 
+    // Crisp hull outline
+    ctx.strokeStyle = '#102426';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-halfL + 2, -halfW + 3, this.hullLength - 4, this.hullWidth - 6);
+  }
+
+  renderTurret(ctx) {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.turretAngle);
+
+    // Barrel shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.fillRect(8, -1.5, 24, 6);
+
+    // Cannon barrel
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(8, -3, 22, 6);
+    ctx.strokeStyle = '#1b2633';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(8, -3, 22, 6);
+
+    // Muzzle brake
+    ctx.fillStyle = '#e6edf3';
+    ctx.fillRect(28, -4.5, 6, 9);
+    ctx.strokeRect(28, -4.5, 6, 9);
+
+    // Turret body
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fillStyle = '#38a9a1';
+    ctx.fill();
+    ctx.strokeStyle = '#102426';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Inner cupola / hatch
+    ctx.beginPath();
+    ctx.arc(-2, 0, 6, 0, Math.PI * 2);
+    ctx.fillStyle = CONFIG.colors.tankTurret;
+    ctx.fill();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  render(ctx) {
+    // Dual tread trails behind the tank
+    this.renderTrail(ctx, this.leftTrail);
+    this.renderTrail(ctx, this.rightTrail);
+
+    // Hull & animated tracks
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-
-    // Body
-    ctx.fillStyle = CONFIG.colors.tankBody;
-    ctx.fillRect(-14, -10, 28, 20);
-
-    // Turret and barrel
-    ctx.fillStyle = CONFIG.colors.tankTurret;
-    ctx.fillRect(-5, -5, 10, 10);
-    ctx.fillRect(4, -2.5, 14, 5);
-
+    this.renderTracks(ctx);
+    this.renderHull(ctx);
     ctx.restore();
+
+    // Rotating turret & barrel on top
+    this.renderTurret(ctx);
   }
 }

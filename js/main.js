@@ -31,7 +31,7 @@ async function init() {
     statusText.textContent = `Loaded with ${assetSummary.errors.length} missing asset(s)`;
   }
 
-  const input = createInput();
+  const input = createInput(canvas, canvasManager.screenToWorld);
   const game = new Game(canvasManager.ctx, input, assets);
 
   const loop = createGameLoop({

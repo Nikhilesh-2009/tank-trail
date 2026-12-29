@@ -44,5 +44,10 @@ export class Game {
     this.ctx.fillStyle = CONFIG.colors.text;
     this.ctx.font = '600 16px "Segoe UI", system-ui, sans-serif';
     this.ctx.fillText('TANK TRAIL', 20, 32);
+
+    this.ctx.font = '400 12px "Segoe UI", system-ui, sans-serif';
+    this.ctx.fillStyle = 'rgba(201, 212, 227, 0.72)';
+    const spd = Math.round(Math.abs(this.tank.speed));
+    this.ctx.fillText(`Speed: ${spd} px/s`, 20, CONFIG.height - 16);
   }
 }
