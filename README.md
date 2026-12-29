@@ -29,3 +29,11 @@ Then open http://127.0.0.1:8091 in your browser.
 4. **Desert Combat Zone** — Two shooting enemies, LOS cover, and 4 objectives
 5. **Industrial Base** — Three aggressive enemies and dense flanking cover
 6. **Fortified Stronghold** — Final 4-enemy challenge with campaign victory sequence
+
+## Enemy AI States
+
+- **Green (Patrol)**: Follows waypoints calmly
+- **Yellow (Suspicious / Investigation)**: Player spotted in FOV cone with clear LOS
+- **Red (Pursuit)**: Actively chases and fires when in range with clear LOS
+
+Enemies never detect or shoot through solid walls.
