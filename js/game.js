@@ -2,9 +2,10 @@ import { CONFIG } from './config.js';
 import { Tank } from './entities/tank.js';
 
 export class Game {
-  constructor(ctx, input) {
+  constructor(ctx, input, assets = null) {
     this.ctx = ctx;
     this.input = input;
+    this.assets = assets;
     this.tank = new Tank(CONFIG.width / 2, CONFIG.height / 2);
   }
 
