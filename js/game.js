@@ -32,6 +32,7 @@ export class Game {
     this.hazards = new HazardManager(this.level.hazards);
     this.enemies = (this.level.enemies || []).map((def) => new EnemyTank(def));
     this.projectiles = [];
+    this.playerFireTimer = 0;
     this.mission = new Mission({
       timeLimit: this.level.timeLimit,
       objectiveDefs: this.level.objectiveDefs,
@@ -46,6 +47,7 @@ export class Game {
   restart() {
     this.hasMoved = false;
     this.projectiles = [];
+    this.playerFireTimer = 0;
     this.mission.reset();
     this.hazards.reset();
     for (const enemy of this.enemies) {
@@ -109,9 +111,29 @@ export class Game {
     if (Math.abs(this.tank.speed) > 5) {
       this.hasMoved = true;
     }
-    for (const enemy of this.enemies) {
+
+    // Player firing with Space
+    this.playerFireTimer = Math.max(0, this.playerFireTimer - dt);
+    if (this.input.isDown && this.input.isDown('Space') && this.playerFireTimer <= 0) {
+      this.playerFireTimer = 0.38;
+      const a = this.tank.turretAngle;
+      this.projectiles.push(
+        new Projectile(
+          this.tank.x + Math.cos(a) * 30,
+          this.tank.y + Math.sin(a) * 30,
+          Math.cos(a) * 360,
+          Math.sin(a) * 360,
+          5,
+          'player'
+        )
+      );
+    }
+
+    for (let i = this.enemies.length - 1; i >= 0; i -= 1) {
+      const enemy = this.enemies[i];
+      if (enemy.destroyed) continue;
       enemy.update(dt, this.tank, this.battlefield, (x, y, vx, vy) => {
-        this.projectiles.push(new Projectile(x, y, vx, vy));
+        this.projectiles.push(new Projectile(x, y, vx, vy, 5, 'enemy'));
       });
       if (enemy.collidesWith(this.tank)) {
         this.hazards.spawnExplosion(this.tank.x, this.tank.y);
@@ -121,7 +143,7 @@ export class Game {
       }
     }
 
-    // Update enemy projectiles (destroyed on solid walls or player hit)
+    // Update projectiles (destroyed on solid walls, enemies, or player hit)
     for (let i = this.projectiles.length - 1; i >= 0; i -= 1) {
       const p = this.projectiles[i];
       p.update(dt);
@@ -130,7 +152,24 @@ export class Game {
         this.projectiles.splice(i, 1);
         continue;
       }
-      if (p.collidesWithCircle(this.tank.x, this.tank.y, this.tank.boundRadius * 0.78)) {
+      if (p.owner === 'player') {
+        let hitEnemy = false;
+        for (const enemy of this.enemies) {
+          if (!enemy.destroyed && p.collidesWithCircle(enemy.x, enemy.y, enemy.boundRadius)) {
+            const destroyed = enemy.takeDamage(1);
+            this.hazards.spawnExplosion(p.x, p.y);
+            if (destroyed) {
+              this.hazards.spawnExplosion(enemy.x, enemy.y);
+              this.mission.score += 150;
+            }
+            hitEnemy = true;
+            break;
+          }
+        }
+        if (hitEnemy) {
+          this.projectiles.splice(i, 1);
+        }
+      } else if (p.collidesWithCircle(this.tank.x, this.tank.y, this.tank.boundRadius * 0.78)) {
         this.hazards.spawnExplosion(this.tank.x, this.tank.y);
         this.projectiles.splice(i, 1);
         this.mission.triggerDefeat('Hit by enemy shell!');

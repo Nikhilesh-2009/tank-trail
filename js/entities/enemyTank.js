@@ -20,7 +20,16 @@ export class EnemyTank {
   constructor(def) {
     this.id = def.id || 'enemy-tank';
     this.waypoints = def.waypoints.map((p) => ({ x: p.x, y: p.y }));
-    this.speed = def.speed ?? 68;
+    // Difficulty tier & health
+    this.difficulty = def.difficulty || 'trooper';
+    const tierDefaults = {
+      scout: { maxHealth: 2, speed: 74, fireCooldown: 2.3, fireRange: 330 },
+      trooper: { maxHealth: 3, speed: 68, fireCooldown: 1.9, fireRange: 350 },
+      heavy: { maxHealth: 4, speed: 58, fireCooldown: 1.7, fireRange: 380 },
+    };
+    const tier = tierDefaults[this.difficulty] || tierDefaults.trooper;
+    this.maxHealth = def.maxHealth ?? tier.maxHealth;
+    this.speed = def.speed ?? tier.speed;
     this.boundRadius = def.boundRadius ?? 22;
 
     // Vision / FOV cone
@@ -29,8 +38,8 @@ export class EnemyTank {
 
     // Combat
     this.canShoot = Boolean(def.canShoot);
-    this.fireCooldown = def.fireCooldown ?? 2.2;
-    this.fireRange = def.fireRange ?? 340;
+    this.fireCooldown = def.fireCooldown ?? tier.fireCooldown;
+    this.fireRange = def.fireRange ?? tier.fireRange;
     this.projectileSpeed = def.projectileSpeed ?? 220;
 
     this.reset();
@@ -45,6 +54,9 @@ export class EnemyTank {
     this.turretAngle = 0;
     this.trackOffset = 0;
     this.fireTimer = this.fireCooldown * 0.6;
+    this.health = this.maxHealth;
+    this.hitFlashTimer = 0;
+    this.destroyed = false;
 
     // AI state
     this.state = ENEMY_STATES.PATROL;
@@ -52,6 +64,17 @@ export class EnemyTank {
     this.lastKnownPos = null;
     this.investigateTimer = 0;
     this.avoidDir = 1;
+  }
+
+  takeDamage(amount = 1) {
+    if (this.destroyed) return false;
+    this.health = Math.max(0, this.health - amount);
+    this.hitFlashTimer = 0.14;
+    if (this.health <= 0) {
+      this.destroyed = true;
+      return true;
+    }
+    return false;
   }
 
   getStateColors() {
@@ -157,7 +180,10 @@ export class EnemyTank {
   }
 
   update(dt, playerTank = null, battlefield = null, onShoot = null) {
-    if (dt <= 0) return;
+    if (dt <= 0 || this.destroyed) return;
+    if (this.hitFlashTimer > 0) {
+      this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
+    }
 
     const seesPlayer = this.canSeePlayer(playerTank, battlefield);
 
@@ -232,7 +258,9 @@ export class EnemyTank {
   }
 
   render(ctx) {
+    if (this.destroyed) return;
     const colors = this.getStateColors();
+    const isFlashing = this.hitFlashTimer > 0;
 
     // Subtle FOV vision cone
     ctx.save();
@@ -266,9 +294,9 @@ export class EnemyTank {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
     ctx.fillRect(-18, -11, 40, 26);
 
-    ctx.fillStyle = colors.hull;
+    ctx.fillStyle = isFlashing ? '#ffffff' : colors.hull;
     ctx.fillRect(-19, -13, 38, 26);
-    ctx.fillStyle = colors.deck;
+    ctx.fillStyle = isFlashing ? '#fef08a' : colors.deck;
     ctx.fillRect(-15, -9, 30, 18);
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.5;
@@ -289,12 +317,27 @@ export class EnemyTank {
 
     ctx.beginPath();
     ctx.arc(0, 0, 11, 0, Math.PI * 2);
-    ctx.fillStyle = colors.turret;
+    ctx.fillStyle = isFlashing ? '#ffffff' : colors.turret;
     ctx.fill();
     ctx.strokeStyle = colors.stroke;
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     ctx.restore();
+
+    // Compact health bar when damaged or heavy tier
+    if (this.health < this.maxHealth || this.difficulty === 'heavy') {
+      const bw = 34;
+      const bh = 4;
+      const bx = this.x - bw / 2;
+      const by = this.y - 28;
+      const ratio = this.health / Math.max(1, this.maxHealth);
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = ratio > 0.5 ? '#22c55e' : ratio > 0.25 ? '#eab308' : '#ef4444';
+      ctx.fillRect(bx, by, bw * ratio, bh);
+      ctx.restore();
+    }
   }
 }

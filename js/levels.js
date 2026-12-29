@@ -76,7 +76,11 @@ export const LEVELS = [
     enemies: [
       {
         id: 'ro-enemy-1',
+        difficulty: 'scout',
+        canShoot: true,
         speed: 68,
+        fireCooldown: 2.3,
+        fireRange: 320,
         waypoints: [
           { x: 608, y: 215 },
           { x: 608, y: 385 },
