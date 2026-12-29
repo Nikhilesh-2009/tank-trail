@@ -53,7 +53,7 @@ export class Tank {
     this.trailTimer = 0;
   }
 
-  update(dt, input) {
+  update(dt, input, battlefield = null) {
     if (dt <= 0) return;
 
     const throttle = input.getThrottle();
@@ -92,29 +92,36 @@ export class Tank {
     // Animate tread links
     this.trackOffset = (this.trackOffset + this.speed * dt) % 10;
 
-    // Clamp strictly inside the playfield so the tank stays fully visible
-    const minX = this.boundRadius;
-    const maxX = CONFIG.width - this.boundRadius;
-    const minY = this.boundRadius;
-    const maxY = CONFIG.height - this.boundRadius;
-
+    // Clamp strictly inside the battlefield and slide smoothly around obstacles
     let hitWall = false;
-    if (this.x < minX) {
-      this.x = minX;
-      hitWall = true;
-    } else if (this.x > maxX) {
-      this.x = maxX;
-      hitWall = true;
-    }
-    if (this.y < minY) {
-      this.y = minY;
-      hitWall = true;
-    } else if (this.y > maxY) {
-      this.y = maxY;
-      hitWall = true;
+    if (battlefield) {
+      const resolved = battlefield.resolveCircleCollision(this.x, this.y, this.boundRadius);
+      this.x = resolved.x;
+      this.y = resolved.y;
+      hitWall = resolved.collided;
+    } else {
+      const minX = this.boundRadius;
+      const maxX = CONFIG.width - this.boundRadius;
+      const minY = this.boundRadius;
+      const maxY = CONFIG.height - this.boundRadius;
+
+      if (this.x < minX) {
+        this.x = minX;
+        hitWall = true;
+      } else if (this.x > maxX) {
+        this.x = maxX;
+        hitWall = true;
+      }
+      if (this.y < minY) {
+        this.y = minY;
+        hitWall = true;
+      } else if (this.y > maxY) {
+        this.y = maxY;
+        hitWall = true;
+      }
     }
     if (hitWall) {
-      this.speed *= 0.35;
+      this.speed *= 0.65;
     }
 
     // Turret rotation: manual Q/E > pointer aim > follow hull
